@@ -1,0 +1,406 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XOXO - Tic Tac Toe</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    min-height: 100vh;
+    background: #111827;
+    color: white;
+    font-family: Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 25px 15px;
+}
+
+.game {
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+}
+
+h1 {
+    font-size: 38px;
+    letter-spacing: 5px;
+    margin-bottom: 22px;
+}
+
+.x { color: #38bdf8; }
+.o { color: #ec4899; }
+
+.modes {
+    display: flex;
+    background: #192334;
+    padding: 5px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+}
+
+.modes button {
+    flex: 1;
+    padding: 12px 5px;
+    border: none;
+    border-radius: 8px;
+    color: #aab5c5;
+    background: transparent;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.modes button.active {
+    background: #34445d;
+    color: white;
+}
+
+.scores {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    background: #192334;
+    border-radius: 12px;
+    margin-bottom: 18px;
+}
+
+.score {
+    padding: 14px 5px;
+    color: #aab5c5;
+    font-size: 13px;
+}
+
+.score strong {
+    display: block;
+    font-size: 24px;
+    margin-top: 4px;
+}
+
+.score.active {
+    border-bottom: 3px solid #38bdf8;
+    border-radius: 8px;
+}
+
+#status {
+    font-size: 16px;
+    font-weight: bold;
+    margin-bottom: 18px;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 9px;
+    margin-bottom: 20px;
+}
+
+.cell {
+    aspect-ratio: 1;
+    border: none;
+    border-radius: 13px;
+    background: #243044;
+    color: white;
+    font-size: 52px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.cell:hover:not(:disabled) {
+    background: #34445d;
+    transform: scale(1.03);
+}
+
+.cell.x { color: #38bdf8; }
+.cell.o { color: #ec4899; }
+
+.cell:disabled {
+    cursor: default;
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+}
+
+.actions button {
+    flex: 1;
+    padding: 14px 5px;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    color: white;
+}
+
+#newRound {
+    background: #259ee9;
+}
+
+#resetScore {
+    background: #34445d;
+}
+
+.actions button:hover {
+    opacity: 0.85;
+}
+
+@media(max-width: 400px) {
+    .cell { font-size: 42px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="game">
+
+    <h1>
+        <span class="x">X</span><span class="o">O</span><span class="x">X</span><span class="o">O</span>
+    </h1>
+
+    <div class="modes">
+        <button id="modePvp" class="active">2 Players</button>
+        <button id="modeCpu">Vs Computer</button>
+    </div>
+
+    <div class="scores">
+        <div class="score active" id="scoreX">
+            <span id="labelX">Player X</span>
+            <strong class="x" id="pointsX">0</strong>
+        </div>
+
+        <div class="score">
+            Draws
+            <strong id="pointsD">0</strong>
+        </div>
+
+        <div class="score" id="scoreO">
+            <span id="labelO">Player O</span>
+            <strong class="o" id="pointsO">0</strong>
+        </div>
+    </div>
+
+    <p id="status">Player X's turn</p>
+
+    <div class="board" id="board">
+        <button class="cell"></button>
+        <button class="cell"></button>
+        <button class="cell"></button>
+        <button class="cell"></button>
+        <button class="cell"></button>
+        <button class="cell"></button>
+        <button class="cell"></button>
+        <button class="cell"></button>
+        <button class="cell"></button>
+    </div>
+
+    <div class="actions">
+        <button id="newRound">New Round</button>
+        <button id="resetScore">Reset Score</button>
+    </div>
+
+</div>
+
+<script>
+let vsCpu = false;
+let board = Array(9).fill("");
+let currentPlayer = "X";
+let gameOver = false;
+
+let scores = { X: 0, O: 0, D: 0 };
+
+const cells = document.querySelectorAll(".cell");
+
+const winningCombos = [
+    [0,1,2], [3,4,5], [6,7,8],
+    [0,3,6], [1,4,7], [2,5,8],
+    [0,4,8], [2,4,6]
+];
+
+function setMode(cpu) {
+    vsCpu = cpu;
+
+    document.getElementById("modePvp")
+        .classList.toggle("active", !cpu);
+
+    document.getElementById("modeCpu")
+        .classList.toggle("active", cpu);
+
+    document.getElementById("labelX").textContent =
+        cpu ? "You (X)" : "Player X";
+
+    document.getElementById("labelO").textContent =
+        cpu ? "Computer" : "Player O";
+
+    resetScores();
+}
+
+function updateScores() {
+    document.getElementById("pointsX").textContent = scores.X;
+    document.getElementById("pointsO").textContent = scores.O;
+    document.getElementById("pointsD").textContent = scores.D;
+}
+
+function renderScores() {
+    updateScores();
+
+    document.getElementById("scoreX")
+        .classList.toggle("active", currentPlayer === "X");
+
+    document.getElementById("scoreO")
+        .classList.toggle("active", currentPlayer === "O");
+}
+
+function newRound() {
+    board = Array(9).fill("");
+    currentPlayer = "X";
+    gameOver = false;
+
+    cells.forEach(cell => {
+        cell.textContent = "";
+        cell.className = "cell";
+        cell.disabled = false;
+    });
+
+    document.getElementById("status").textContent =
+        vsCpu ? "Your turn (X)" : "Player X's turn";
+
+    renderScores();
+}
+
+function resetScores() {
+    scores = { X: 0, O: 0, D: 0 };
+    updateScores();
+    newRound();
+}
+
+function checkWinner() {
+    for (const combo of winningCombos) {
+        const [a,b,c] = combo;
+
+        if (board[a] &&
+            board[a] === board[b] &&
+            board[b] === board[c]) {
+            return board[a];
+        }
+    }
+
+    return board.every(cell => cell !== "") ? "D" : null;
+}
+
+function playMove(index) {
+    if (board[index] || gameOver) return;
+
+    board[index] = currentPlayer;
+
+    cells[index].textContent = currentPlayer;
+    cells[index].classList.add(currentPlayer.toLowerCase());
+    cells[index].disabled = true;
+
+    const result = checkWinner();
+
+    if (result) {
+        gameOver = true;
+
+        scores[result]++;
+
+        document.getElementById("status").textContent =
+            result === "D"
+            ? "It's a draw!"
+            : (vsCpu
+                ? result === "X" ? "You win!" : "Computer wins!"
+                : "Player " + result + " wins!");
+
+        cells.forEach(cell => cell.disabled = true);
+        renderScores();
+        return;
+    }
+
+    currentPlayer = currentPlayer === "X" ? "O" : "X";
+
+    document.getElementById("status").textContent =
+        vsCpu
+        ? currentPlayer === "X" ? "Your turn (X)" : "Computer's turn"
+        : "Player " + currentPlayer + "'s turn";
+
+    renderScores();
+
+    if (vsCpu && currentPlayer === "O") {
+        setTimeout(computerMove, 450);
+    }
+}
+
+function computerMove() {
+    if (gameOver) return;
+
+    // Win if possible
+    let move = findBestMove("O");
+
+    // Block the player
+    if (move === -1) move = findBestMove("X");
+
+    // Take center
+    if (move === -1 && !board[4]) move = 4;
+
+    // Choose random available cell
+    if (move === -1) {
+        const available = board
+            .map((value, index) => value === "" ? index : -1)
+            .filter(index => index !== -1);
+
+        move = available[Math.floor(Math.random() * available.length)];
+    }
+
+    playMove(move);
+}
+
+function findBestMove(player) {
+    for (let i = 0; i < 9; i++) {
+        if (!board[i]) {
+            board[i] = player;
+
+            const win = winningCombos.some(combo =>
+                combo.every(index => board[index] === player)
+            );
+
+            board[i] = "";
+
+            if (win) return i;
+        }
+    }
+
+    return -1;
+}
+
+cells.forEach((cell, index) => {
+    cell.addEventListener("click", () => {
+        if (vsCpu && currentPlayer === "O") return;
+        playMove(index);
+    });
+});
+
+document.getElementById("modePvp")
+    .addEventListener("click", () => setMode(false));
+
+document.getElementById("modeCpu")
+    .addEventListener("click", () => setMode(true));
+
+document.getElementById("newRound")
+    .addEventListener("click", newRound);
+
+document.getElementById("resetScore")
+    .addEventListener("click", resetScores);
+
+newRound();
+</script>
+
+</body>
+</html>
